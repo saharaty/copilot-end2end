@@ -16,12 +16,12 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    supabase_url: AnyHttpUrl
-    supabase_anon_key: SecretStr
-    supabase_service_role_key: SecretStr
-    database_url: SecretStr
+    supabase_url: str
+    supabase_anon_key: str
+    supabase_service_role_key: str
+    database_url: str
 
-    openai_api_key: SecretStr
+    openai_api_key: str
     openai_embedding_model: str = "text-embedding-3-small"
     openai_embedding_dimensions: PositiveInt = 1536
 
