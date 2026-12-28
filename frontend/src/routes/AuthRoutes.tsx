@@ -17,7 +17,7 @@ export function ProtectedRoute() {
     return <AuthLoading />
   }
 
-  return session ? <Outlet /> : <Navigate to="/login" replace />
+  return session ? <Outlet /> : <Navigate to="/signup" replace />
 }
 
 export function PublicOnlyRoute() {

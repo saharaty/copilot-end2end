@@ -22,10 +22,10 @@ pnpm install
 pnpm dev
 ```
 
-Sign up at `/signup`, then log in at `/login`. The protected `/` page calls the
-backend's `GET /me` endpoint with the Supabase access token and displays the
-verified user ID and email. If Supabase email confirmation is enabled, confirm
-the address before logging in.
+Unauthenticated visitors to `/` are sent to `/signup`. Log in at `/login`. After
+authentication, `/` calls the backend's `GET /me` endpoint with the Supabase
+access token and displays the verified user ID and email. If Supabase email
+confirmation is enabled, confirm the address before logging in.
 
 ## Check
 
