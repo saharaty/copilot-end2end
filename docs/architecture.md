@@ -261,6 +261,14 @@ Request body:
 
 The `messages` payload should use the AI SDK UI message format at the frontend boundary. FastAPI can translate that wire format into internal Pydantic models before invoking the agent.
 
+The chat API also exposes `GET /chat/threads`, `POST /chat/threads`, and
+`GET /chat/threads/{thread_id}/messages`. Thread lists are scoped to the
+authenticated user; accessing another user's thread returns `403`.
+
+`POST /chat/stream` uses the AI SDK UI message stream protocol (`v1`). The
+current stub streams a placeholder reply and persists the latest user message
+and assistant reply together after generating the reply.
+
 Streaming responsibilities:
 
 - Send text deltas as the answer is generated.
