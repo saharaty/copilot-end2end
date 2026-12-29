@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 
 import { AuthProvider } from '@/auth/AuthProvider'
 import { AuthPage } from '@/pages/AuthPage'
-import { HomePage } from '@/pages/HomePage'
+import { ChatPage } from '@/pages/ChatPage'
 import { ProtectedRoute, PublicOnlyRoute } from '@/routes/AuthRoutes'
 
 function App() {
@@ -15,7 +15,8 @@ function App() {
             <Route path="/signup" element={<AuthPage mode="signup" />} />
           </Route>
           <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<HomePage />} />
+            <Route element={<ChatPage />} path="/" />
+            <Route element={<ChatPage />} path="/chat/:threadId" />
           </Route>
           <Route path="*" element={<Navigate replace to="/" />} />
         </Routes>

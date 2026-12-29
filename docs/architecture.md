@@ -109,26 +109,33 @@ The chat module should be organized around these responsibilities:
 
 - `src/lib/env.ts` validates `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY`.
 - `src/lib/supabase.ts` creates the browser Supabase client.
-- `src/lib/http.ts` wraps `fetch`, applies the backend base URL, injects the Supabase bearer token, handles timeouts, and converts failures into typed API errors.
-- `src/lib/api.ts` exposes product-level calls such as loading threads, creating threads, and fetching message history.
-- `src/pages/chat/*` renders chat routes and delegates chat streaming to a focused chat component.
+- `src/lib/api.ts` wraps `fetch`, applies the backend base URL, injects the Supabase bearer token, handles timeouts, and exposes product-level chat calls.
+- `src/pages/ChatPage.tsx` renders the chat list and thread routes.
 - `src/components/chat/*` renders messages, citations, source passages, empty states, and streaming status.
 
-The chat component should initialize with stored messages and then let the AI SDK manage in-flight UI state. The transport points to FastAPI, not to a frontend server route.
+The chat component loads stored messages before enabling the composer, then lets the AI SDK manage in-flight UI state. The transport points to FastAPI, not to a frontend server route.
 
 Conceptual shape:
 
 ```ts
-const { messages, sendMessage, status, error } = useChat({
+const { messages, setMessages, sendMessage, status, error } = useChat({
   id: threadId,
-  messages: initialMessages,
   transport: new DefaultChatTransport({
     api: `${apiBaseUrl}/chat/stream`,
+    body: { threadId },
     headers: async () => ({
       Authorization: `Bearer ${await getAccessToken()}`,
     }),
   }),
 });
+
+setMessages(
+  storedMessages.map(({ id, role, content }) => ({
+    id,
+    role,
+    parts: [{ type: "text", text: content }],
+  })),
+);
 ```
 
 The exact API surface should be verified during implementation against the installed AI SDK version. The architectural rule is stable: the browser streams to FastAPI with the user's Supabase token, and FastAPI owns the assistant run.
