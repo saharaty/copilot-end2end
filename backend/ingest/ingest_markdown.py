@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.config import settings
 from app.database.models import DocumentChunk, SourceDocument
 from app.database.session import SessionLocal
+from ingest.embeddings import embed_texts
 from ingest.markdown_ingestion import chunk_markdown, read_markdown
 
 
@@ -58,18 +59,6 @@ def load_manifest() -> list[dict]:
     if not isinstance(filings, list):
         raise ValueError(f"Invalid Markdown manifest: {MARKDOWN_MANIFEST}")
     return filings
-
-
-def embed_chunks(client: OpenAI, texts: list[str], batch_size: int) -> list[list[float]]:
-    embeddings: list[list[float]] = []
-    for start in range(0, len(texts), batch_size):
-        response = client.embeddings.create(
-            model=settings.openai_embedding_model,
-            input=texts[start:start + batch_size],
-            dimensions=settings.openai_embedding_dimensions,
-        )
-        embeddings.extend(item.embedding for item in sorted(response.data, key=lambda item: item.index))
-    return embeddings
 
 
 def ingest(dry_run: bool, batch_size: int, skip_embeddings: bool) -> None:
@@ -142,7 +131,7 @@ def ingest(dry_run: bool, batch_size: int, skip_embeddings: bool) -> None:
             embeddings = (
                 [None] * len(chunks)
                 if skip_embeddings
-                else embed_chunks(
+                else embed_texts(
                     client,
                     [chunk.chunk_text for chunk in chunks],
                     batch_size,
