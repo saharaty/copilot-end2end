@@ -8,8 +8,12 @@ Local data artifacts for development live here.
 - Fetch a sample corpus with `uv run data/download.py` 
 - Convert `.htm` filings with `uv run --project backend data/convert_html_to_markdown.py`.
   Existing Markdown files are preserved; pass `--overwrite` to regenerate them.
-- Ingest the Markdown filings into Supabase/Postgres with
-  `uv run --project backend python backend/ingest/ingest_markdown.py`.
+- Preview chunking one filing with
+  `uv run --project backend python backend/ingest/chunk_and_embed.py --accession <accession> --dry-run`.
+- Ingest all SEC filings and their embeddings into Supabase/Postgres with
+  `uv run --project backend python backend/ingest/chunk_and_embed.py --all`.
+  Use `--skip-existing` to skip complete filings, `--force` to rebuild them, and
+  `--max-chunks N` to limit the number of chunks written.
 
 The converter follows Docling's
 [Python quickstart](https://docling-project.github.io/docling/getting_started/quickstart/)
