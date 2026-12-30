@@ -761,6 +761,15 @@ chunking = [
     { name = "tree-sitter-python" },
     { name = "tree-sitter-typescript" },
 ]
+chunking-openai = [
+    { name = "semchunk" },
+    { name = "tiktoken" },
+    { name = "tree-sitter" },
+    { name = "tree-sitter-c" },
+    { name = "tree-sitter-javascript" },
+    { name = "tree-sitter-python" },
+    { name = "tree-sitter-typescript" },
+]
 
 [[package]]
 name = "docling-ibm-models"
@@ -885,6 +894,8 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "docling", extra = ["xbrl"] },
+    { name = "docling-core", extra = ["chunking-openai"] },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "openai" },
@@ -901,13 +912,14 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "docling", extra = ["xbrl"] },
     { name = "pytest" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = "==1.20.1" },
+    { name = "docling", extras = ["xbrl"], specifier = "==2.159.1" },
+    { name = "docling-core", extras = ["chunking-openai"], specifier = "==2.110.0" },
     { name = "fastapi", specifier = "==0.168.2" },
     { name = "httpx", specifier = "==0.28.1" },
     { name = "openai", specifier = "==3.72.0" },
@@ -923,10 +935,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [
-    { name = "docling", extras = ["xbrl"], specifier = "==2.159.1" },
-    { name = "pytest", specifier = "==9.2.0" },
-]
+dev = [{ name = "pytest", specifier = "==9.2.0" }]
 
 [[package]]
 name = "email-validator"

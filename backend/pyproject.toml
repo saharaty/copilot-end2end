@@ -9,6 +9,8 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "alembic==1.20.1",
+    "docling[xbrl]==2.159.1",
+    "docling-core[chunking-openai]==2.110.0",
     "fastapi==0.168.2",
     "httpx==0.28.1",
     "openai==3.72.0",
@@ -32,6 +34,5 @@ exclude-newer = "7 days"
 
 [dependency-groups]
 dev = [
-    "docling[xbrl]==2.159.1",
     "pytest==9.2.0",
 ]

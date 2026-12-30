@@ -73,8 +73,8 @@ def test_renders_spanned_year_columns_without_layout_duplicates() -> None:
 
     assert render_table(table) == "\n".join(
         [
-            "| --- | --- | --- |",
             "|  | As of December 31, |  |",
+            "| --- | --- | --- |",
             "|  | 2020 | 2021 |",
             "| Cash and cash equivalents | $ 26,465 | $ 20,945 |",
         ]
@@ -103,8 +103,8 @@ def test_keeps_columns_after_comparison_years() -> None:
 
     assert render_table(table) == "\n".join(
         [
-            "| --- | --- | --- | --- |",
             "|  | 2022 | 2021 | Percentage Change |",
+            "| --- | --- | --- | --- |",
             "| Revenue | 100 | 90 | 11% |",
         ]
     )
@@ -135,8 +135,8 @@ def test_groups_wide_tables_by_headers_and_joins_currency_cells() -> None:
 
     assert render_table(table) == "\n".join(
         [
-            "| --- | --- | --- | --- | --- |",
             "| (In millions) | June 30, 2020 | Acquisitions | Other | June 30, 2022 |",
+            "| --- | --- | --- | --- | --- |",
             "| Revenue | $ 100 | $ (5) | $ 2 | $ 97 |",
         ]
     )

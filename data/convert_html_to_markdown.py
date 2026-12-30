@@ -265,7 +265,7 @@ def markdown_table(rows: list[list[str]]) -> str:
         "| " + " | ".join(cell.replace("|", r"\|") for cell in row) + " |"
         for row in padded_rows
     ]
-    return "\n".join((separator, *rendered_rows))
+    return "\n".join((rendered_rows[0], separator, *rendered_rows[1:]))
 
 
 def render_table(table_data: Any) -> str:
