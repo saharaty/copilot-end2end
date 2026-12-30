@@ -36,3 +36,9 @@ exclude-newer = "7 days"
 dev = [
     "pytest==9.2.0",
 ]
+
+[tool.pytest.ini_options]
+addopts = "-m 'not integration'"
+markers = [
+    "integration: requires a live Supabase/Postgres corpus",
+]

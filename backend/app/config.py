@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     openai_embedding_model: str = "text-embedding-3-small"
     openai_embedding_dimensions: PositiveInt = 1536
 
+    retrieval_candidate_limit: PositiveInt = 30
+    retrieval_result_limit: PositiveInt = 10
+    retrieval_rrf_k: PositiveInt = 60
+    retrieval_neighbor_count: int = Field(default=1, ge=0)
+
     allowed_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["http://localhost:5173"], min_length=1
     )
