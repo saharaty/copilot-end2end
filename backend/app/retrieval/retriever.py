@@ -63,6 +63,7 @@ def retrieve_passages(
     query_text: str,
     query_embedding: Sequence[float],
     *,
+    keyword_query: str | None = None,
     candidate_limit: int | None = None,
     result_limit: int | None = None,
     neighbor_count: int | None = None,
@@ -86,7 +87,11 @@ def retrieve_passages(
         raise ValueError("Retrieval limits must be positive; neighbor_count may be zero")
 
     semantic = semantic_search(session, query_embedding, limit=candidates)
-    lexical = full_text_search(session, query_text, limit=candidates)
+    lexical = full_text_search(
+        session,
+        query_text if keyword_query is None else keyword_query,
+        limit=candidates,
+    )
     fused = reciprocal_rank_fusion(
         semantic,
         lexical,

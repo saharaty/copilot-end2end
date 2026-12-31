@@ -9,6 +9,28 @@ from app.retrieval.retriever import retrieve_passages
 from app.retrieval.types import Passage, RankedPassage
 
 
+def test_retriever_uses_keyword_query_for_full_text_search(monkeypatch) -> None:
+    session = Mock(spec=Session)
+    full_text_search = Mock(return_value=[])
+    monkeypatch.setattr(
+        "app.retrieval.retriever.semantic_search",
+        lambda *_args, **_kwargs: [],
+    )
+    monkeypatch.setattr(
+        "app.retrieval.retriever.full_text_search",
+        full_text_search,
+    )
+
+    retrieve_passages(
+        session,
+        "What were Apple's Services sales?",
+        [0.0] * 1536,
+        keyword_query="Apple Services sales",
+    )
+
+    assert full_text_search.call_args.args == (session, "Apple Services sales")
+
+
 def test_retriever_attaches_adjacent_chunks(monkeypatch) -> None:
     document_id = uuid4()
     seed = Passage(

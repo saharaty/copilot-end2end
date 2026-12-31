@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Sequence
+from typing import Annotated
 from uuid import UUID
 
+from pydantic import BaseModel, Field, StringConstraints
 from pydantic_ai import RunContext
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
@@ -13,6 +15,12 @@ from app.config import settings
 from app.database.models import DocumentChunk, SourceDocument
 from app.retrieval.retriever import retrieve_passages
 from app.retrieval.types import FusedPassage, Passage, passage_from_models
+
+
+class _SearchTerms(BaseModel):
+    terms: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    ] = Field(min_length=1, max_length=5)
 
 
 def _serialize_passage(passage: Passage) -> dict[str, object]:
@@ -38,6 +46,29 @@ async def search_filings_for_query(
     if not query.strip():
         raise ValueError("Search query must not be empty")
 
+    terms_response = await deps.openai_client.chat.completions.create(
+        model=settings.openai_chat_model,
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "Extract 3 to 5 concise keywords or short phrases for full-text "
+                    "search from the user's query. Keep company names, tickers, "
+                    "financial metrics, and business concepts. Remove conversational "
+                    "wording and do not invent terms. Return a JSON object with a "
+                    "single 'terms' array containing 1 to 5 strings."
+                ),
+            },
+            {"role": "user", "content": query},
+        ],
+        response_format={"type": "json_object"},
+    )
+    if not terms_response.choices or terms_response.choices[0].message.content is None:
+        raise ValueError("OpenAI returned no keyword search terms")
+    search_terms = _SearchTerms.model_validate_json(
+        terms_response.choices[0].message.content
+    ).terms
+
     response = await deps.openai_client.embeddings.create(
         model=settings.openai_embedding_model,
         input=query,
@@ -55,6 +86,7 @@ async def search_filings_for_query(
         deps.session_factory,
         query,
         response.data[0].embedding,
+        " OR ".join(search_terms),
     )
     for result in results:
         deps.retrieved_passages[result.passage.chunk_id] = result.passage
@@ -67,9 +99,15 @@ def _retrieve(
     session_factory: Callable[[], Session],
     query: str,
     query_embedding: Sequence[float],
+    keyword_query: str,
 ) -> list[FusedPassage]:
     with session_factory() as session:
-        return retrieve_passages(session, query, query_embedding)
+        return retrieve_passages(
+            session,
+            query,
+            query_embedding,
+            keyword_query=keyword_query,
+        )
 
 
 async def search_filings(

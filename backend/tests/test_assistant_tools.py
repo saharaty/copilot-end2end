@@ -54,25 +54,39 @@ def test_search_tool_embeds_query_and_records_only_returned_passages():
             )
         )
     )
+    chat_completions = SimpleNamespace(
+        create=AsyncMock(
+            return_value=SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            content='{"terms":["Apple","Services revenue","net sales"]}'
+                        )
+                    )
+                ]
+            )
+        )
+    )
     deps = DocumentAgentDeps(
-        openai_client=SimpleNamespace(embeddings=embeddings),
+        openai_client=SimpleNamespace(
+            embeddings=embeddings,
+            chat=SimpleNamespace(completions=chat_completions),
+        ),
         session_factory=lambda: None,
     )
 
     async def run():
-        with patch(
-            "app.assistant.tools.asyncio.to_thread",
-            new=AsyncMock(return_value=[fused]),
-        ):
+        thread_call = AsyncMock(return_value=[fused])
+        with patch("app.assistant.tools.asyncio.to_thread", new=thread_call):
             result = await search_filings_for_query(deps, "Apple revenue")
         with patch(
             "app.assistant.tools.search_filings_for_query",
             new=AsyncMock(return_value=[fused]),
         ):
             rendered = await search_filings(SimpleNamespace(deps=deps), "Apple revenue")
-        return result, rendered
+        return result, rendered, thread_call
 
-    results, rendered = asyncio.run(run())
+    results, rendered, thread_call = asyncio.run(run())
 
     assert results == [fused]
     assert rendered[0]["chunk_id"] == str(source.chunk_id)
@@ -83,7 +97,12 @@ def test_search_tool_embeds_query_and_records_only_returned_passages():
         input="Apple revenue",
         dimensions=settings.openai_embedding_dimensions,
     )
-
+    assert thread_call.await_args.args[2:] == (
+        "Apple revenue",
+        embedding,
+        "Apple OR Services revenue OR net sales",
+    )
+    assert chat_completions.create.await_args.kwargs["model"] == settings.openai_chat_model
 
 def test_read_tools_only_expose_passages_from_this_turn():
     source = passage(1)
