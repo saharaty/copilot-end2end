@@ -98,7 +98,8 @@ def test_validator_refuses_empty_or_unlinked_answers():
         {},
     )
     assert refusal.content == (
-        "Not enough evidence in the available filings to answer that question."
+        "Not enough evidence in the available filings to answer that question "
+        "(no matching filing passages found)."
     )
     assert refusal.citations == ()
 

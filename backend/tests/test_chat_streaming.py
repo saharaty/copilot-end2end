@@ -35,22 +35,42 @@ def test_stream_emits_citation_metadata_and_persists_same_citation():
     thread_id = uuid4()
     user_id = uuid4()
     persist_turn = AsyncMock(side_effect=lambda *args: args[-1])
+    resume_generation: asyncio.Event | None = None
+
+    async def generate_answer(*args, on_status=None):
+        on_status("searching_filings")
+        assert resume_generation is not None
+        await resume_generation.wait()
+        for stage in (
+            "drafting_answer",
+            "verifying_sources",
+        ):
+            on_status(stage)
+        return answer
 
     async def collect():
-        return [
-            item
-            async for item in stream_grounded_turn(
-                thread_id,
-                user_id,
-                "How did revenue change?",
-                [],
-            )
-        ]
+        nonlocal resume_generation
+        resume_generation = asyncio.Event()
+        stream = stream_grounded_turn(
+            thread_id,
+            user_id,
+            "How did revenue change?",
+            [],
+        )
+        chunks = [await anext(stream), await anext(stream)]
+        first_progress = await asyncio.wait_for(anext(stream), timeout=1)
+        assert '"stage":"searching_filings"' in first_progress
+        assert not resume_generation.is_set()
+        resume_generation.set()
+        chunks.append(first_progress)
+        async for item in stream:
+            chunks.append(item)
+        return chunks
 
     with (
         patch(
             "app.chat.streaming.generate_grounded_answer",
-            new=AsyncMock(return_value=answer),
+            new=generate_answer,
         ),
         patch("app.chat.streaming.asyncio.to_thread", new=persist_turn),
     ):
@@ -63,11 +83,23 @@ def test_stream_emits_citation_metadata_and_persists_same_citation():
         if line.startswith("data: {")
     ]
     citation_event = next(event for event in events if event["type"] == "data-citation")
+    progress_stages = [
+        event["data"]["stage"]
+        for event in events
+        if event["type"] == "data-progress"
+    ]
     assert citation_event["data"]["citationIndex"] == 1
     assert citation_event["data"]["chunkId"] == str(source.chunk_id)
     assert citation_event["data"]["pageNumber"] == 2
     assert events[0]["messageId"] == str(persist_turn.await_args.args[-1])
     assert events[-1] == {"type": "finish", "finishReason": "stop"}
+    assert progress_stages == [
+        "searching_filings",
+        "drafting_answer",
+        "verifying_sources",
+        "saving_answer",
+        "complete",
+    ]
     persisted_citations = persist_turn.await_args.args[5]
     assert persisted_citations[0].chunk_id == source.chunk_id
     assert persisted_citations[0].excerpt == source.chunk_text

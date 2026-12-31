@@ -90,4 +90,7 @@ def _refusal_text(reason: str) -> str:
             "I can summarize filing evidence, but I can't provide stock picks "
             "or trading recommendations."
         )
-    return "Not enough evidence in the available filings to answer that question."
+    return (
+        "Not enough evidence in the available filings to answer that question "
+        "(no matching filing passages found)."
+    )

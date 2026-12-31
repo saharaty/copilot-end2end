@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import structlog
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, OpenAIError
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -11,6 +11,7 @@ from pydantic_ai.messages import (
     TextPart,
     UserPromptPart,
 )
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.assistant.agent import document_agent
 from app.assistant.deps import DocumentAgentDeps
@@ -31,6 +32,14 @@ _INSUFFICIENT_EVIDENCE = GroundedAnswer(
     claims=[],
     refusal_reason="insufficient_evidence",
 )
+
+
+class RetrievalFailure(Exception):
+    """Raised when filing search cannot complete."""
+
+
+class GroundingFailure(Exception):
+    """Raised when the generated answer cannot be verified against its sources."""
 
 
 def _to_model_history(messages: Sequence[ChatMessage]) -> list[ModelMessage]:
@@ -74,6 +83,7 @@ def _build_prompt(question: str, passages: Sequence[FusedPassage]) -> str:
 async def generate_grounded_answer(
     question: str,
     conversation: Sequence[ChatMessage],
+    on_status: Callable[[str], None] | None = None,
 ) -> ValidatedAnswer:
     client = AsyncOpenAI(api_key=settings.openai_api_key)
     deps = DocumentAgentDeps(
@@ -81,16 +91,27 @@ async def generate_grounded_answer(
         session_factory=SessionLocal,
     )
     try:
-        initial_results = await search_filings_for_query(deps, question)
+        if on_status:
+            on_status("searching_filings")
+        try:
+            initial_results = await search_filings_for_query(deps, question)
+        except (OpenAIError, SQLAlchemyError, ValueError) as exc:
+            raise RetrievalFailure from exc
         if not initial_results:
+            if on_status:
+                on_status("no_matches")
             return validate_grounded_answer(_INSUFFICIENT_EVIDENCE, {})
 
+        if on_status:
+            on_status("drafting_answer")
         model_history = _to_model_history(conversation)
         run = await document_agent.run(
             _build_prompt(question, initial_results),
             deps=deps,
             message_history=model_history,
         )
+        if on_status:
+            on_status("verifying_sources")
         try:
             return validate_grounded_answer(run.output, deps.retrieved_passages)
         except GroundingViolation as exc:
@@ -98,6 +119,6 @@ async def generate_grounded_answer(
                 "Grounded answer failed citation validation",
                 violation=str(exc),
             )
-            return validate_grounded_answer(_INSUFFICIENT_EVIDENCE, {})
+            raise GroundingFailure from exc
     finally:
         await client.close()

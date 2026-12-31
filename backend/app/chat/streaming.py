@@ -10,7 +10,11 @@ from openai import OpenAIError
 from pydantic_ai.exceptions import AgentRunError
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.chat.chat_orchestrator import generate_grounded_answer
+from app.chat.chat_orchestrator import (
+    GroundingFailure,
+    RetrievalFailure,
+    generate_grounded_answer,
+)
 from app.database.chats import (
     CitationToPersist,
     ChatMessage,
@@ -55,8 +59,57 @@ async def stream_grounded_turn(
     user_content: str,
     conversation: Sequence[ChatMessage],
 ) -> AsyncIterator[str]:
+    assistant_message_id = uuid4()
+    text_id = str(uuid4())
+    yield _sse_part({"type": "start", "messageId": str(assistant_message_id)})
+    yield _sse_part({"type": "start-step"})
+
+    progress_events: asyncio.Queue[str] = asyncio.Queue()
+    generation = asyncio.create_task(
+        generate_grounded_answer(
+            user_content,
+            conversation,
+            on_status=progress_events.put_nowait,
+        )
+    )
+
     try:
-        answer = await generate_grounded_answer(user_content, conversation)
+        while not generation.done() or not progress_events.empty():
+            try:
+                stage = await asyncio.wait_for(progress_events.get(), timeout=0.1)
+            except TimeoutError:
+                continue
+            yield _sse_part(
+                {
+                    "type": "data-progress",
+                    "data": {"stage": stage},
+                }
+            )
+        answer = generation.result()
+    except RetrievalFailure:
+        logger.exception("Filing retrieval failed", thread_id=str(thread_id))
+        yield _sse_part(
+            {
+                "type": "error",
+                "errorText": "Filing retrieval failed. No source passages could be loaded; please retry.",
+            }
+        )
+        yield _sse_part({"type": "finish-step"})
+        yield _sse_part({"type": "finish", "finishReason": "error"})
+        yield "data: [DONE]\n\n"
+        return
+    except GroundingFailure:
+        logger.exception("Grounding verification failed", thread_id=str(thread_id))
+        yield _sse_part(
+            {
+                "type": "error",
+                "errorText": "Grounding verification failed. The answer could not be verified against its filing sources.",
+            }
+        )
+        yield _sse_part({"type": "finish-step"})
+        yield _sse_part({"type": "finish", "finishReason": "error"})
+        yield "data: [DONE]\n\n"
+        return
     except (OpenAIError, AgentRunError, SQLAlchemyError, ValueError):
         logger.exception("Could not generate grounded answer", thread_id=str(thread_id))
         yield _sse_part(
@@ -66,11 +119,10 @@ async def stream_grounded_turn(
         yield _sse_part({"type": "finish", "finishReason": "error"})
         yield "data: [DONE]\n\n"
         return
+    finally:
+        if not generation.done():
+            generation.cancel()
 
-    assistant_message_id = uuid4()
-    text_id = str(uuid4())
-    yield _sse_part({"type": "start", "messageId": str(assistant_message_id)})
-    yield _sse_part({"type": "start-step"})
     yield _sse_part({"type": "text-start", "id": text_id})
 
     for offset in range(0, len(answer.content), 48):
@@ -87,6 +139,9 @@ async def stream_grounded_turn(
     for citation in answer.citations:
         yield _sse_part(_citation_part(citation))
 
+    yield _sse_part(
+        {"type": "data-progress", "data": {"stage": "saving_answer"}}
+    )
     try:
         persisted_id = await asyncio.to_thread(
             persist_turn,
@@ -140,6 +195,7 @@ async def stream_grounded_turn(
         yield "data: [DONE]\n\n"
         return
 
+    yield _sse_part({"type": "data-progress", "data": {"stage": "complete"}})
     yield _sse_part({"type": "finish-step"})
     yield _sse_part({"type": "finish", "finishReason": "stop"})
     yield "data: [DONE]\n\n"
