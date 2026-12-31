@@ -12,9 +12,9 @@ Fusion (RRF), then attaches nearby chunks for context.
 | `retrieval_result_limit` | `10` | Maximum fused passages returned. |
 | `retrieval_rrf_k` | `60` | RRF constant used to combine ranks; each rank contributes `1 / (k + rank)`. |
 | `retrieval_neighbor_count` | `1` | Number of chunks on each side of a result to attach. Set to `0` to disable neighbors. |
-| `openai_embedding_model` | `text-embedding-3-small` | Embedding model used elsewhere to produce the query vector. |
+| `google_embedding_model` | `gemini-embedding-2` | Gemini model used for query and corpus vectors. |
 | `google_chat_model` | `gemini-2.5-flash` | Gemini model used for keyword extraction and grounded answers. |
-| `openai_embedding_dimensions` | `1536` | Required length of the query vector. |
+| `google_embedding_dimensions` | `1536` | Required length of the query vector and database column. |
 
 These settings are defined in `app/config.py` and can be overridden through the
 backend settings environment. Search methods also accept per-call limits.
@@ -48,6 +48,6 @@ document when available.
 
 The defaults are configurable with `RETRIEVAL_CANDIDATE_LIMIT`,
 `RETRIEVAL_RESULT_LIMIT`, `RETRIEVAL_RRF_K`, `RETRIEVAL_NEIGHBOR_COUNT`,
-`OPENAI_EMBEDDING_MODEL`, and `OPENAI_EMBEDDING_DIMENSIONS`.
-The assistant model can be overridden with `GOOGLE_CHAT_MODEL`, for example
+`GOOGLE_EMBEDDING_MODEL`, and `GOOGLE_EMBEDDING_DIMENSIONS`. The assistant
+model can be overridden with `GOOGLE_CHAT_MODEL`, for example
 `gemini-2.5-flash-lite`.

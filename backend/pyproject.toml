@@ -10,19 +10,19 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic==1.20.1",
     "docling[xbrl]==2.159.1",
-    "docling-core[chunking-openai]==2.110.0",
     "fastapi==0.168.2",
     "httpx==0.28.1",
-    "openai==3.72.0",
     "pgvector==0.5.1",
     "psycopg[binary]==3.3.10",
     "pydantic==2.14.4",
-    "pydantic-ai==2.82.0",
     "pydantic-settings==2.16.4",
     "sqlalchemy==2.1.10",
     "structlog==26.1.0",
     "supabase==2.34.3",
     "uvicorn==0.58.0",
+    "pydantic-ai-slim[google]==2.82.0",
+    "google-genai==3.11.1",
+    "docling-core[chunking]==2.110.0",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -43,5 +43,5 @@ dev = [
 [tool.pytest.ini_options]
 addopts = "-m 'not integration'"
 markers = [
-    "    integration: requires live Google AI Studio, OpenAI embeddings, and Supabase/Postgres services",
+    "integration: requires live Google AI Studio and Supabase/Postgres services",
 ]

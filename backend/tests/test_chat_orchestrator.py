@@ -1,7 +1,7 @@
 import asyncio
 from datetime import date
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from pydantic_ai.models.test import TestModel
@@ -18,7 +18,7 @@ from app.retrieval.types import FusedPassage, Passage
 
 def test_agent_produces_typed_grounded_output_without_external_calls():
     deps = DocumentAgentDeps(
-        embedding_client=SimpleNamespace(),
+        google_client=SimpleNamespace(),
         session_factory=lambda: None,
     )
     model = TestModel(
@@ -71,9 +71,12 @@ def test_persisted_messages_become_model_request_and_response_messages():
 
 
 def test_orchestrator_returns_fixed_refusal_when_search_finds_nothing():
-    client = SimpleNamespace(close=AsyncMock())
+    client = SimpleNamespace(aio=SimpleNamespace(aclose=AsyncMock()), close=Mock())
     with (
-        patch("app.chat.chat_orchestrator.AsyncOpenAI", return_value=client),
+        patch(
+            "app.chat.chat_orchestrator.genai.Client",
+            return_value=client,
+        ) as create_client,
         patch(
             "app.chat.chat_orchestrator.search_filings_for_query",
             new=AsyncMock(return_value=[]),
@@ -85,7 +88,9 @@ def test_orchestrator_returns_fixed_refusal_when_search_finds_nothing():
     assert answer.refusal_reason == "insufficient_evidence"
     assert answer.citations == ()
     agent_run.assert_not_called()
-    client.close.assert_awaited_once()
+    create_client.assert_called_once()
+    client.aio.aclose.assert_awaited_once()
+    client.close.assert_called_once()
 
 
 def test_orchestrator_validates_agent_citations_against_retrieved_passages():
@@ -96,7 +101,7 @@ def test_orchestrator_validates_agent_citations_against_retrieved_passages():
         semantic_rank=1,
         lexical_rank=1,
     )
-    client = SimpleNamespace(close=AsyncMock())
+    client = SimpleNamespace(aio=SimpleNamespace(aclose=AsyncMock()), close=Mock())
     model_output = GroundedAnswer(
         claims=[
             GroundedClaim(
@@ -113,7 +118,7 @@ def test_orchestrator_validates_agent_citations_against_retrieved_passages():
         return [fused]
 
     with (
-        patch("app.chat.chat_orchestrator.AsyncOpenAI", return_value=client),
+        patch("app.chat.chat_orchestrator.genai.Client", return_value=client),
         patch(
             "app.chat.chat_orchestrator.search_filings_for_query",
             new=AsyncMock(side_effect=search),
@@ -125,4 +130,5 @@ def test_orchestrator_validates_agent_citations_against_retrieved_passages():
     assert answer.content == "Revenue was reported. [1]"
     assert answer.citations[0].passage.chunk_id == source.chunk_id
     assert "chunk_id: " + str(source.chunk_id) in agent_run.await_args.args[0]
-    client.close.assert_awaited_once()
+    client.aio.aclose.assert_awaited_once()
+    client.close.assert_called_once()

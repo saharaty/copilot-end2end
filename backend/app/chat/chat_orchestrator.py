@@ -3,7 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 import structlog
-from openai import AsyncOpenAI, OpenAIError
+from google import genai
+from google.genai.errors import APIError
 from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.messages import (
     ModelMessage,
@@ -86,9 +87,11 @@ async def generate_grounded_answer(
     conversation: Sequence[ChatMessage],
     on_status: Callable[[str], None] | None = None,
 ) -> ValidatedAnswer:
-    client = AsyncOpenAI(api_key=settings.openai_api_key)
+    client = genai.Client(
+        api_key=settings.google_ai_studio_api_key.get_secret_value(),
+    )
     deps = DocumentAgentDeps(
-        embedding_client=client,
+        google_client=client,
         session_factory=SessionLocal,
     )
     try:
@@ -96,7 +99,7 @@ async def generate_grounded_answer(
             on_status("searching_filings")
         try:
             initial_results = await search_filings_for_query(deps, question)
-        except (AgentRunError, OpenAIError, SQLAlchemyError, ValueError) as exc:
+        except (AgentRunError, APIError, SQLAlchemyError, ValueError) as exc:
             raise RetrievalFailure from exc
         if not initial_results:
             if on_status:
@@ -122,4 +125,7 @@ async def generate_grounded_answer(
             )
             raise GroundingFailure from exc
     finally:
-        await client.close()
+        try:
+            await client.aio.aclose()
+        finally:
+            client.close()

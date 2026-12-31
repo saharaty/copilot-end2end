@@ -46,16 +46,18 @@ def test_search_tool_embeds_query_and_records_only_returned_passages():
         lexical_rank=1,
         neighbors=(neighbor,),
     )
-    embedding = [0.25] * settings.openai_embedding_dimensions
-    embeddings = SimpleNamespace(
-        create=AsyncMock(
-            return_value=SimpleNamespace(
-                data=[SimpleNamespace(index=0, embedding=embedding)]
-            )
+    embedding = [0.25] * settings.google_embedding_dimensions
+    embedding_call = AsyncMock(
+        return_value=SimpleNamespace(
+            embeddings=[SimpleNamespace(values=embedding)]
         )
     )
     deps = DocumentAgentDeps(
-        embedding_client=SimpleNamespace(embeddings=embeddings),
+        google_client=SimpleNamespace(
+            aio=SimpleNamespace(
+                models=SimpleNamespace(embed_content=embedding_call),
+            )
+        ),
         session_factory=lambda: None,
     )
 
@@ -89,10 +91,16 @@ def test_search_tool_embeds_query_and_records_only_returned_passages():
     assert rendered[0]["chunk_id"] == str(source.chunk_id)
     assert rendered[0]["text"] == source.chunk_text
     assert set(deps.retrieved_passages) == {source.chunk_id, neighbor.chunk_id}
-    embeddings.create.assert_awaited_with(
-        model=settings.openai_embedding_model,
-        input="Apple revenue",
-        dimensions=settings.openai_embedding_dimensions,
+    embedding_call.assert_awaited_once()
+    embedding_request = embedding_call.await_args.kwargs
+    assert embedding_request["model"] == settings.google_embedding_model
+    assert (
+        embedding_request["contents"].parts[0].text
+        == "task: search result | query: Apple revenue"
+    )
+    assert (
+        embedding_request["config"].output_dimensionality
+        == settings.google_embedding_dimensions
     )
     assert thread_call.await_args.args[2:] == (
         "Apple revenue",
@@ -105,7 +113,7 @@ def test_read_tools_only_expose_passages_from_this_turn():
     source = passage(1)
     neighbor = passage(2)
     deps = DocumentAgentDeps(
-        embedding_client=SimpleNamespace(),
+        google_client=SimpleNamespace(),
         session_factory=lambda: None,
         retrieved_passages={source.chunk_id: source},
     )

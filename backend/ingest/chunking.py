@@ -4,18 +4,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import tiktoken
 from docling.chunking import HybridChunker
 from docling.datamodel.backend_options import XBRLBackendOptions
 from docling.datamodel.base_models import ConversionStatus, InputFormat
 from docling.document_converter import DocumentConverter, XBRLFormatOption
 from docling_core.transforms.chunker.doc_chunk import DocChunk
-from docling_core.transforms.chunker.tokenizer.openai import OpenAITokenizer
+from docling_core.transforms.chunker.tokenizer.base import BaseTokenizer
+from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTokenizer
 from docling_core.types.doc import DoclingDocument
 
 
 DEFAULT_MAX_TOKENS = 6_000
 MAX_EMBEDDING_INPUT_TOKENS = 8_192
+TOKENIZER_MODEL = "google-bert/bert-base-uncased"
 
 
 @dataclass(frozen=True)
@@ -67,18 +68,20 @@ def convert_html_to_docling_document(
 
 
 def create_hybrid_chunker(
-    embedding_model: str,
     max_tokens: int = DEFAULT_MAX_TOKENS,
+    tokenizer: BaseTokenizer | None = None,
 ) -> HybridChunker:
     if max_tokens <= 0 or max_tokens >= MAX_EMBEDDING_INPUT_TOKENS:
         raise ValueError(
             f"max_tokens must be between 1 and {MAX_EMBEDDING_INPUT_TOKENS - 1}"
         )
 
-    tokenizer = OpenAITokenizer(
-        tokenizer=tiktoken.encoding_for_model(embedding_model),
-        max_tokens=max_tokens,
-    )
+    if tokenizer is None:
+        tokenizer = HuggingFaceTokenizer.from_pretrained(
+            model_name=TOKENIZER_MODEL,
+            max_tokens=max_tokens,
+            model_max_length=MAX_EMBEDDING_INPUT_TOKENS,
+        )
     return HybridChunker(tokenizer=tokenizer, merge_peers=True)
 
 

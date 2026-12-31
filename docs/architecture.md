@@ -24,8 +24,7 @@ flowchart LR
         db[(Postgres<br/>chats, documents, chunks<br/>pgvector + full-text)]
     end
 
-    gemini[Google AI Studio<br/>Gemini generation]
-    openai[OpenAI<br/>embeddings]
+    gemini[Google AI Studio<br/>Gemini models]
     corpus[SEC filing corpus]
     ingestion[Ingestion pipeline<br/>download, parse, chunk, embed]
 
@@ -35,12 +34,11 @@ flowchart LR
     browser -->|chat request + JWT| backend
     backend -->|verify user| auth
     backend -->|retrieve passages<br/>persist chats + citations| db
-    backend -->|embed user query| openai
-    backend -->|generate grounded answer + query keywords| gemini
+    backend -->|embeddings + generation| gemini
     backend -->|stream answer + citations| browser
 
     corpus --> ingestion
-    ingestion -->|create embeddings| openai
+    ingestion -->|create embeddings| gemini
     ingestion -->|store documents + chunks| db
 ```
 
@@ -69,7 +67,7 @@ Backend:
 - FastAPI + Uvicorn
 - Pydantic v2 + pydantic-settings
 - PydanticAI with Google AI Studio Gemini for answer generation and query keywords
-- OpenAI SDK for query and corpus embeddings
+- Google GenAI SDK with Gemini Embedding 2 for query and corpus embeddings
 - Supabase Python client for server-side database access
 - SQLAlchemy models + Alembic migrations for schema management
 - Supabase `pgvector` for semantic search
@@ -209,7 +207,7 @@ Retrieval and grounding remain independent from PydanticAI. This keeps ingestion
 
 Document Copilot uses hybrid retrieval:
 
-1. Embed the user's query with the configured OpenAI embedding model.
+1. Embed the user's query with the configured Gemini embedding model.
 2. Run a semantic search over `document_chunks.embedding` with `pgvector`.
 3. Run a lexical search over `document_chunks.search_vector` with Postgres full-text search.
 4. Fuse the two ranked lists in Python with Reciprocal Rank Fusion.
@@ -378,8 +376,7 @@ Backend settings:
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `DATABASE_URL` for Alembic and direct Postgres access
-- `GOOGLE_AI_STUDIO_API_KEY` and `GOOGLE_CHAT_MODEL` for Gemini generation
-- `OPENAI_API_KEY` for query and corpus embeddings
+- `GOOGLE_AI_STUDIO_API_KEY`, `GOOGLE_CHAT_MODEL`, `GOOGLE_EMBEDDING_MODEL`, and `GOOGLE_EMBEDDING_DIMENSIONS` for Gemini
 - `ALLOWED_ORIGINS`
 - embedding model name and dimensions
 
@@ -413,7 +410,7 @@ Supabase remains hosted and stores the durable retrieval data. The Railway backe
 ## Non-Goals
 
 - No Next.js, SSR, server components, or frontend route handlers.
-- No direct OpenAI calls from the browser.
+- No direct Google AI Studio calls from the browser.
 - No separate managed vector database outside Supabase.
 - No multi-tenant architecture.
 - No external market/news data.

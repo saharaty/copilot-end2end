@@ -7,7 +7,7 @@ This project uses a separate Python + FastAPI backend because the server is resp
 ```bash
 cd backend
 uv sync
-uv add fastapi uvicorn pydantic pydantic-settings httpx structlog openai supabase pydantic-ai sqlalchemy alembic "psycopg[binary]" pgvector
+uv add fastapi uvicorn pydantic pydantic-settings httpx structlog google-genai supabase "pydantic-ai-slim[google]" sqlalchemy alembic "psycopg[binary]" pgvector
 uv add --dev pytest ruff
 ```
 
@@ -45,11 +45,14 @@ uv run alembic upgrade head
 
 ## Model credentials
 
-Set `GOOGLE_AI_STUDIO_API_KEY` for Gemini generation and `OPENAI_API_KEY` for
-query and corpus embeddings. `GOOGLE_CHAT_MODEL` defaults to
-`gemini-2.5-flash`; set it to `gemini-2.5-flash-lite` to use Flash-Lite.
-Copy the remaining required service settings from `backend/.env.example` into
-`backend/.env`.
+Set `GOOGLE_AI_STUDIO_API_KEY` for Gemini generation and embeddings.
+`GOOGLE_CHAT_MODEL` defaults to `gemini-2.5-flash`; set it to
+`gemini-2.5-flash-lite` to use Flash-Lite. Copy the remaining required service
+settings from `backend/.env.example` into `backend/.env`.
+
+If you are switching an existing database from another embedding provider, rebuild
+all stored embeddings with `--all --force`; vectors from different models cannot
+be mixed even though this app keeps the same 1536-dimension database column.
 
 ## Run
 
@@ -100,3 +103,14 @@ From the repo root (stdlib-only script, no backend env needed):
 ```bash
 uv run data/download.py
 ```
+
+Ingest the downloaded filings from the repo root:
+
+```bash
+uv run --project backend python backend/ingest/chunk_and_embed.py --all --skip-existing
+```
+
+Gemini embedding requests are kept below an estimated 24,000 tokens per rolling
+minute and wait/retry when Google returns a rate-limit response. The free tier
+may therefore make a full-corpus run take a while. `--skip-existing` lets a
+rerun continue past filings already completed.

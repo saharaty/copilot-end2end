@@ -14,6 +14,8 @@ Local data artifacts for development live here.
   `uv run --project backend python backend/ingest/chunk_and_embed.py --all`.
   Use `--skip-existing` to skip complete filings, `--force` to rebuild them, and
   `--max-chunks N` to limit the number of chunks written.
+- After switching embedding models, rebuild existing vectors with
+  `uv run --project backend python backend/ingest/chunk_and_embed.py --all --force`.
 
 The converter follows Docling's
 [Python quickstart](https://docling-project.github.io/docling/getting_started/quickstart/)

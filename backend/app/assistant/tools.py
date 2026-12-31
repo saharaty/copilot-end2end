@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from typing import Annotated
 from uuid import UUID
 
+from google.genai import types
 from pydantic import BaseModel, Field, StringConstraints
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.models.google import GoogleModel
@@ -67,23 +68,30 @@ async def search_filings_for_query(
     terms_response = await _search_terms_agent.run(query)
     search_terms = terms_response.output.terms
 
-    response = await deps.embedding_client.embeddings.create(
-        model=settings.openai_embedding_model,
-        input=query,
-        dimensions=settings.openai_embedding_dimensions,
+    response = await deps.google_client.aio.models.embed_content(
+        model=settings.google_embedding_model,
+        contents=types.Content(
+            parts=[
+                types.Part.from_text(text=f"task: search result | query: {query}")
+            ]
+        ),
+        config=types.EmbedContentConfig(
+            output_dimensionality=settings.google_embedding_dimensions,
+        ),
     )
     if (
-        len(response.data) != 1
-        or response.data[0].index != 0
-        or len(response.data[0].embedding) != settings.openai_embedding_dimensions
+        response.embeddings is None
+        or len(response.embeddings) != 1
+        or response.embeddings[0].values is None
+        or len(response.embeddings[0].values) != settings.google_embedding_dimensions
     ):
-        raise ValueError("OpenAI returned an invalid query embedding")
+        raise ValueError("Google returned an invalid query embedding")
 
     results = await asyncio.to_thread(
         _retrieve,
         deps.session_factory,
         query,
-        response.data[0].embedding,
+        response.embeddings[0].values,
         " OR ".join(search_terms),
     )
     for result in results:

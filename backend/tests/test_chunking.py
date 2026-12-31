@@ -1,16 +1,48 @@
 from pathlib import Path
+from unittest.mock import patch
 
 from docling_core.transforms.chunker.doc_chunk import DocChunk, DocMeta
+from docling_core.transforms.chunker.tokenizer.base import BaseTokenizer
 from docling_core.types.doc import DocItem, DocItemLabel, ProvenanceItem
 from docling_core.types.doc.base import BoundingBox
 
 from ingest.chunking import (
+    DEFAULT_MAX_TOKENS,
+    MAX_EMBEDDING_INPUT_TOKENS,
     FilingMetadata,
     chunk_document,
     convert_html_to_docling_document,
     create_hybrid_chunker,
     map_chunk_metadata,
 )
+
+
+class WhitespaceTokenizer(BaseTokenizer):
+    max_tokens: int
+
+    def count_tokens(self, text: str) -> int:
+        return len(text.split())
+
+    def get_max_tokens(self) -> int:
+        return self.max_tokens
+
+    def get_tokenizer(self):
+        return self.count_tokens
+
+
+def test_default_chunker_uses_public_tokenizer_model() -> None:
+    tokenizer = WhitespaceTokenizer(max_tokens=DEFAULT_MAX_TOKENS)
+    with patch(
+        "ingest.chunking.HuggingFaceTokenizer.from_pretrained",
+        return_value=tokenizer,
+    ) as load_tokenizer:
+        create_hybrid_chunker()
+
+    load_tokenizer.assert_called_once_with(
+        model_name="google-bert/bert-base-uncased",
+        max_tokens=DEFAULT_MAX_TOKENS,
+        model_max_length=MAX_EMBEDDING_INPUT_TOKENS,
+    )
 
 
 def test_converts_local_html_and_chunks_with_model_tokenizer(tmp_path: Path) -> None:
@@ -26,8 +58,8 @@ def test_converts_local_html_and_chunks_with_model_tokenizer(tmp_path: Path) -> 
         accession_number="0000320193-24-000123",
     )
     chunker = create_hybrid_chunker(
-        embedding_model="text-embedding-3-small",
         max_tokens=128,
+        tokenizer=WhitespaceTokenizer(max_tokens=128),
     )
 
     document = convert_html_to_docling_document(source)

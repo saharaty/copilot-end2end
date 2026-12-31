@@ -19,8 +19,7 @@ Full brief: [docs/client-brief.md](docs/client-brief.md)
 | Retrieval          | Supabase `pgvector` + Postgres full-text search      |
 | Auth               | Supabase Auth (email only)                           |
 | Hosting            | Railway                                              |
-| LLM generation    | Google AI Studio (Gemini Flash; Flash-Lite configurable) |
-| Embeddings        | OpenAI                                               |
+| LLM + embeddings  | Google AI Studio (Gemini Flash / Embedding 2)         |
 
 ## Repo layout
 
@@ -46,7 +45,7 @@ Install these before setting up `backend/` or `frontend/`:
 | [Node.js](https://nodejs.org/) | 20+ (LTS) | Frontend toolchain | nodejs.org or `nvm install --lts` |
 | [pnpm](https://pnpm.io/installation) | latest | Frontend package manager | `corepack enable && corepack prepare pnpm@latest --activate` |
 
-You also need accounts/keys for external services once the app is wired up. Start with [docs/guides/supabase-setup.md](docs/guides/supabase-setup.md) (account + project), then create a [Google AI Studio API key](https://aistudio.google.com/app/apikey) for Gemini and an [OpenAI API key](https://platform.openai.com/api-keys) for embeddings.
+You also need accounts/keys for external services once the app is wired up. Start with [docs/guides/supabase-setup.md](docs/guides/supabase-setup.md) (account + project), then create a [Google AI Studio API key](https://aistudio.google.com/app/apikey) for Gemini generation and embeddings.
 
 ## Running locally
 

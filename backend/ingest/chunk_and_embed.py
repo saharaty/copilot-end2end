@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 from datetime import date
 import json
 from pathlib import Path
 from typing import Any, Sequence
 
-from openai import OpenAI
+from google import genai
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -28,7 +29,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = BACKEND_DIR.parent / "data"
 SOURCE_DIR = DATA_DIR / "downloads"
 SOURCE_MANIFEST = SOURCE_DIR / "manifest.json"
-PIPELINE_VERSION = "docling-hybrid-v1"
+PIPELINE_VERSION = "docling-hybrid-gemini-embedding-2-v2"
 
 COMPANY_NAMES = {
     "AAPL": "Apple Inc.",
@@ -51,7 +52,7 @@ def positive_int(value: str) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Chunk SEC HTML filings with Docling and store OpenAI embeddings."
+        description="Chunk SEC HTML filings with Docling and store Gemini embeddings."
     )
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument(
@@ -71,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Convert and chunk only; do not call OpenAI or write to the database.",
+        help="Convert and chunk only; do not call Gemini or write to the database.",
     )
     parser.add_argument(
         "--skip-existing",
@@ -235,7 +236,10 @@ def write_filing(
                     chunk_text=chunk.chunk_text,
                     token_count=chunk.token_count,
                     embedding=embedding,
-                    chunk_metadata=chunk.metadata,
+                    chunk_metadata={
+                        **chunk.metadata,
+                        "embedding_model": settings.google_embedding_model,
+                    },
                 )
                 for chunk, embedding in zip(chunks, embeddings, strict=True)
             ]
@@ -253,13 +257,19 @@ def ingest(args: argparse.Namespace) -> None:
         if not filings:
             raise ValueError(f"Accession not found in SEC manifest: {args.accession}")
 
-    chunker = create_hybrid_chunker(settings.openai_embedding_model)
-    client = None if args.dry_run else OpenAI(api_key=settings.openai_api_key)
+    chunker = create_hybrid_chunker()
+    client_context = (
+        nullcontext(None)
+        if args.dry_run
+        else genai.Client(
+            api_key=settings.google_ai_studio_api_key.get_secret_value(),
+        )
+    )
     processed_filings = 0
     processed_chunks = 0
     remaining_chunks = args.max_chunks
 
-    with SessionLocal() as session:
+    with client_context as client, SessionLocal() as session:
         for record in filings:
             accession_number = record["accession_number"]
             if (
@@ -311,6 +321,7 @@ def ingest(args: argparse.Namespace) -> None:
                 embeddings = embed_texts(
                     client,
                     [chunk.chunk_text for chunk in chunks],
+                    token_counts=[chunk.token_count for chunk in chunks],
                 )
                 write_filing(
                     session,

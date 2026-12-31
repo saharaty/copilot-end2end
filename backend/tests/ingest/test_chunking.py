@@ -1,12 +1,26 @@
 from pathlib import Path
 
 from docling.document_converter import DocumentConverter
+from docling_core.transforms.chunker.tokenizer.base import BaseTokenizer
 
 from ingest.chunking import (
     FilingMetadata,
     chunk_document,
     create_hybrid_chunker,
 )
+
+
+class WhitespaceTokenizer(BaseTokenizer):
+    max_tokens: int
+
+    def count_tokens(self, text: str) -> int:
+        return len(text.split())
+
+    def get_max_tokens(self) -> int:
+        return self.max_tokens
+
+    def get_tokenizer(self):
+        return self.count_tokens
 
 
 def test_hybrid_chunking_respects_sections_and_model_token_limit(
@@ -23,8 +37,8 @@ def test_hybrid_chunking_respects_sections_and_model_token_limit(
     )
     document = DocumentConverter().convert(source=str(source)).document
     chunker = create_hybrid_chunker(
-        embedding_model="text-embedding-3-small",
         max_tokens=64,
+        tokenizer=WhitespaceTokenizer(max_tokens=64),
     )
     filing = FilingMetadata(
         ticker="AAPL",
@@ -62,8 +76,8 @@ def test_chunk_metadata_contains_filing_context_and_hierarchical_headings(
         accession_number="0000320193-24-000123",
     )
     chunker = create_hybrid_chunker(
-        embedding_model="text-embedding-3-small",
         max_tokens=128,
+        tokenizer=WhitespaceTokenizer(max_tokens=128),
     )
 
     chunks = chunk_document(document, filing, chunker)

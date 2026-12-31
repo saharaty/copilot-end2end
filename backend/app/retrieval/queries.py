@@ -15,10 +15,10 @@ def semantic_search(
     query_embedding: Sequence[float],
     limit: int | None = None,
 ) -> list[RankedPassage]:
-    if len(query_embedding) != settings.openai_embedding_dimensions:
+    if len(query_embedding) != settings.google_embedding_dimensions:
         raise ValueError(
             "Query embedding must have "
-            f"{settings.openai_embedding_dimensions} dimensions"
+            f"{settings.google_embedding_dimensions} dimensions"
         )
     result_limit = settings.retrieval_candidate_limit if limit is None else limit
     if result_limit <= 0:
@@ -29,6 +29,10 @@ def semantic_search(
         select(DocumentChunk, SourceDocument)
         .join(SourceDocument, DocumentChunk.document_id == SourceDocument.id)
         .where(DocumentChunk.embedding.is_not(None))
+        .where(
+            DocumentChunk.chunk_metadata["embedding_model"].as_string()
+            == settings.google_embedding_model
+        )
         .order_by(distance.asc())
         .limit(result_limit)
     )

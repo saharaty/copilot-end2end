@@ -11,8 +11,7 @@ This file is the source of truth for any coding agent (Claude Code, Cursor, Code
 - **Retrieval:** Supabase `pgvector` + Postgres full-text search
 - **Auth:** Supabase Auth
 - **Hosting:** Railway (backend service + frontend service)
-- **LLM generation:** Google AI Studio (Gemini Flash / Flash-Lite)
-- **Embeddings:** OpenAI
+- **LLM + embeddings:** Google AI Studio (Gemini Flash / Flash-Lite + Gemini Embedding 2)
 
 Stack is locked unless explicitly changed. Don't propose alternatives without a stated reason.
 
@@ -35,7 +34,7 @@ document-copilot/
 OK to depend on:
 
 - Things that are genuinely hard to get right (HTTP clients, ASGI servers, SQL drivers, parsers, LLM SDKs, ORM, migrations, auth SDKs).
-- The declared stack (FastAPI, React, Vite, Supabase clients, OpenAI SDK, etc.).
+- The declared stack (FastAPI, React, Vite, Supabase clients, Google GenAI SDK, etc.).
 
 Not OK:
 

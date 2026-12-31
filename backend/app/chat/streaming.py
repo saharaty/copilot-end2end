@@ -5,8 +5,8 @@ import json
 from collections.abc import AsyncIterator, Sequence
 from uuid import UUID, uuid4
 
+from google.genai.errors import APIError
 import structlog
-from openai import OpenAIError
 from pydantic_ai.exceptions import AgentRunError
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -110,7 +110,7 @@ async def stream_grounded_turn(
         yield _sse_part({"type": "finish", "finishReason": "error"})
         yield "data: [DONE]\n\n"
         return
-    except (OpenAIError, AgentRunError, SQLAlchemyError, ValueError):
+    except (APIError, AgentRunError, SQLAlchemyError, ValueError):
         logger.exception("Could not generate grounded answer", thread_id=str(thread_id))
         yield _sse_part(
             {"type": "error", "errorText": "Could not generate an answer from filings."}

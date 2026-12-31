@@ -6,6 +6,7 @@ from uuid import uuid4
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.retrieval.queries import full_text_search, semantic_search
 
 
@@ -18,7 +19,10 @@ def database_rows() -> tuple[SimpleNamespace, SimpleNamespace]:
         page_number=12,
         section_title="Products and Services Performance",
         chunk_text="iPhone, Mac and Services net sales",
-        chunk_metadata={"ticker": "AAPL"},
+        chunk_metadata={
+            "ticker": "AAPL",
+            "embedding_model": settings.google_embedding_model,
+        },
     )
     document = SimpleNamespace(
         id=document_id,
@@ -41,9 +45,11 @@ def test_semantic_query_assembles_pgvector_cosine_search() -> None:
     results = semantic_search(session, [0.0] * 1536, limit=7)
 
     statement = session.execute.call_args.args[0]
-    sql = str(statement.compile(dialect=postgresql.dialect()))
+    compiled = statement.compile(dialect=postgresql.dialect())
+    sql = str(compiled)
     assert "<=>" in sql
     assert "embedding IS NOT NULL" in sql
+    assert "embedding_model" in compiled.params.values()
     assert results[0].rank == 1
     assert results[0].passage.chunk_text == chunk.chunk_text
 

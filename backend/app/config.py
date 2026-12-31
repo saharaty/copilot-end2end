@@ -23,9 +23,8 @@ class Settings(BaseSettings):
 
     google_ai_studio_api_key: SecretStr
     google_chat_model: str = "gemini-2.5-flash"
-    openai_api_key: str
-    openai_embedding_model: str = "text-embedding-3-small"
-    openai_embedding_dimensions: PositiveInt = 1536
+    google_embedding_model: str = "gemini-embedding-2"
+    google_embedding_dimensions: PositiveInt = 1536
 
     retrieval_candidate_limit: PositiveInt = 30
     retrieval_result_limit: PositiveInt = 10

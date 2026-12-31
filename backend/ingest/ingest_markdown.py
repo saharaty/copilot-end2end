@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 from datetime import date
 import json
 from pathlib import Path
 
-from openai import OpenAI
+from google import genai
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -37,18 +38,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Validate and chunk the corpus without writing or calling OpenAI.",
+        help="Validate and chunk the corpus without writing or calling Gemini.",
     )
     parser.add_argument(
         "--batch-size",
         type=int,
         default=100,
-        help="Number of chunk embeddings to request per OpenAI call.",
+        help="Number of chunk embeddings to request per Gemini call.",
     )
     parser.add_argument(
         "--skip-embeddings",
         action="store_true",
-        help="Store source documents and chunks without OpenAI embedding vectors.",
+        help="Store source documents and chunks without Gemini embedding vectors.",
     )
     return parser.parse_args()
 
@@ -84,8 +85,14 @@ def ingest(dry_run: bool, batch_size: int, skip_embeddings: bool) -> None:
     if dry_run:
         return
 
-    client = None if skip_embeddings else OpenAI(api_key=settings.openai_api_key)
-    with SessionLocal() as session:
+    client_context = (
+        nullcontext(None)
+        if skip_embeddings
+        else genai.Client(
+            api_key=settings.google_ai_studio_api_key.get_secret_value(),
+        )
+    )
+    with client_context as client, SessionLocal() as session:
         for record, markdown, chunks in prepared:
             ticker = record["ticker"]
             report_date = record.get("report_date")
@@ -135,6 +142,7 @@ def ingest(dry_run: bool, batch_size: int, skip_embeddings: bool) -> None:
                     client,
                     [chunk.chunk_text for chunk in chunks],
                     batch_size,
+                    token_counts=[chunk.token_count for chunk in chunks],
                 )
             )
             session.add_all(
@@ -151,6 +159,7 @@ def ingest(dry_run: bool, batch_size: int, skip_embeddings: bool) -> None:
                         chunk_metadata={
                             "ticker": ticker,
                             "accession_number": record["accession_number"],
+                            "embedding_model": settings.google_embedding_model,
                         },
                     )
                     for chunk, embedding in zip(chunks, embeddings, strict=True)
