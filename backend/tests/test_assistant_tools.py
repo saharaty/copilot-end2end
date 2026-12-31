@@ -54,39 +54,36 @@ def test_search_tool_embeds_query_and_records_only_returned_passages():
             )
         )
     )
-    chat_completions = SimpleNamespace(
-        create=AsyncMock(
-            return_value=SimpleNamespace(
-                choices=[
-                    SimpleNamespace(
-                        message=SimpleNamespace(
-                            content='{"terms":["Apple","Services revenue","net sales"]}'
-                        )
-                    )
-                ]
-            )
-        )
-    )
     deps = DocumentAgentDeps(
-        openai_client=SimpleNamespace(
-            embeddings=embeddings,
-            chat=SimpleNamespace(completions=chat_completions),
-        ),
+        embedding_client=SimpleNamespace(embeddings=embeddings),
         session_factory=lambda: None,
     )
 
     async def run():
         thread_call = AsyncMock(return_value=[fused])
-        with patch("app.assistant.tools.asyncio.to_thread", new=thread_call):
+        term_generation = AsyncMock(
+            return_value=SimpleNamespace(
+                output=SimpleNamespace(
+                    terms=["Apple", "Services revenue", "net sales"]
+                )
+            )
+        )
+        with (
+            patch(
+                "app.assistant.tools._search_terms_agent.run",
+                new=term_generation,
+            ),
+            patch("app.assistant.tools.asyncio.to_thread", new=thread_call),
+        ):
             result = await search_filings_for_query(deps, "Apple revenue")
         with patch(
             "app.assistant.tools.search_filings_for_query",
             new=AsyncMock(return_value=[fused]),
         ):
             rendered = await search_filings(SimpleNamespace(deps=deps), "Apple revenue")
-        return result, rendered, thread_call
+        return result, rendered, thread_call, term_generation
 
-    results, rendered, thread_call = asyncio.run(run())
+    results, rendered, thread_call, term_generation = asyncio.run(run())
 
     assert results == [fused]
     assert rendered[0]["chunk_id"] == str(source.chunk_id)
@@ -102,13 +99,13 @@ def test_search_tool_embeds_query_and_records_only_returned_passages():
         embedding,
         "Apple OR Services revenue OR net sales",
     )
-    assert chat_completions.create.await_args.kwargs["model"] == settings.openai_chat_model
+    term_generation.assert_awaited_once_with("Apple revenue")
 
 def test_read_tools_only_expose_passages_from_this_turn():
     source = passage(1)
     neighbor = passage(2)
     deps = DocumentAgentDeps(
-        openai_client=SimpleNamespace(),
+        embedding_client=SimpleNamespace(),
         session_factory=lambda: None,
         retrieved_passages={source.chunk_id: source},
     )

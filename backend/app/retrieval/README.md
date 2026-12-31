@@ -13,7 +13,7 @@ Fusion (RRF), then attaches nearby chunks for context.
 | `retrieval_rrf_k` | `60` | RRF constant used to combine ranks; each rank contributes `1 / (k + rank)`. |
 | `retrieval_neighbor_count` | `1` | Number of chunks on each side of a result to attach. Set to `0` to disable neighbors. |
 | `openai_embedding_model` | `text-embedding-3-small` | Embedding model used elsewhere to produce the query vector. |
-| `openai_chat_model` | `gpt-5.5` | Chat model used by the grounded assistant. |
+| `google_chat_model` | `gemini-2.5-flash` | Gemini model used for keyword extraction and grounded answers. |
 | `openai_embedding_dimensions` | `1536` | Required length of the query vector. |
 
 These settings are defined in `app/config.py` and can be overridden through the
@@ -49,4 +49,5 @@ document when available.
 The defaults are configurable with `RETRIEVAL_CANDIDATE_LIMIT`,
 `RETRIEVAL_RESULT_LIMIT`, `RETRIEVAL_RRF_K`, `RETRIEVAL_NEIGHBOR_COUNT`,
 `OPENAI_EMBEDDING_MODEL`, and `OPENAI_EMBEDDING_DIMENSIONS`.
-The assistant model can be overridden with `OPENAI_CHAT_MODEL`.
+The assistant model can be overridden with `GOOGLE_CHAT_MODEL`, for example
+`gemini-2.5-flash-lite`.

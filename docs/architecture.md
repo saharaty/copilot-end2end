@@ -24,7 +24,8 @@ flowchart LR
         db[(Postgres<br/>chats, documents, chunks<br/>pgvector + full-text)]
     end
 
-    openai[OpenAI<br/>LLM + embeddings]
+    gemini[Google AI Studio<br/>Gemini generation]
+    openai[OpenAI<br/>embeddings]
     corpus[SEC filing corpus]
     ingestion[Ingestion pipeline<br/>download, parse, chunk, embed]
 
@@ -34,7 +35,8 @@ flowchart LR
     browser -->|chat request + JWT| backend
     backend -->|verify user| auth
     backend -->|retrieve passages<br/>persist chats + citations| db
-    backend -->|generate grounded answer| openai
+    backend -->|embed user query| openai
+    backend -->|generate grounded answer + query keywords| gemini
     backend -->|stream answer + citations| browser
 
     corpus --> ingestion
@@ -66,8 +68,8 @@ Backend:
 - Python 3.12+
 - FastAPI + Uvicorn
 - Pydantic v2 + pydantic-settings
-- PydanticAI for typed LLM orchestration
-- OpenAI SDK for generation and embeddings
+- PydanticAI with Google AI Studio Gemini for answer generation and query keywords
+- OpenAI SDK for query and corpus embeddings
 - Supabase Python client for server-side database access
 - SQLAlchemy models + Alembic migrations for schema management
 - Supabase `pgvector` for semantic search
@@ -82,7 +84,7 @@ Persistence:
 
 ## System Boundaries
 
-The frontend is responsible for user interaction, local UI state, and sending the authenticated user's request to the backend. It should never hold service-role credentials, run retrieval logic, call OpenAI directly, or write privileged records to Supabase.
+The frontend is responsible for user interaction, local UI state, and sending the authenticated user's request to the backend. It should never hold service-role credentials, run retrieval logic, call model providers directly, or write privileged records to Supabase.
 
 The backend is responsible for request authorization, retrieval, prompt construction, LLM execution, citation validation, streaming responses, and durable persistence. It owns all privileged credentials and is the only service allowed to use the Supabase service-role key.
 
@@ -376,7 +378,8 @@ Backend settings:
 - `SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `DATABASE_URL` for Alembic and direct Postgres access
-- `OPENAI_API_KEY`
+- `GOOGLE_AI_STUDIO_API_KEY` and `GOOGLE_CHAT_MODEL` for Gemini generation
+- `OPENAI_API_KEY` for query and corpus embeddings
 - `ALLOWED_ORIGINS`
 - embedding model name and dimensions
 

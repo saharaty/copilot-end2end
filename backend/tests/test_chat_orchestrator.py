@@ -18,7 +18,7 @@ from app.retrieval.types import FusedPassage, Passage
 
 def test_agent_produces_typed_grounded_output_without_external_calls():
     deps = DocumentAgentDeps(
-        openai_client=SimpleNamespace(),
+        embedding_client=SimpleNamespace(),
         session_factory=lambda: None,
     )
     model = TestModel(

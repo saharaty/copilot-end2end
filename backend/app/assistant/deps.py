@@ -12,6 +12,6 @@ from app.retrieval.types import Passage
 
 @dataclass(slots=True)
 class DocumentAgentDeps:
-    openai_client: AsyncOpenAI
+    embedding_client: AsyncOpenAI
     session_factory: Callable[[], Session]
     retrieved_passages: dict[UUID, Passage] = field(default_factory=dict)

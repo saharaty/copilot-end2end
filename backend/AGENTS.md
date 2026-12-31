@@ -11,7 +11,8 @@ This is the FastAPI service for Document Copilot. Read [../AGENTS.md](../AGENTS.
 - `pytest` for tests
 - Supabase Python client (DB + auth)
 - SQLAlchemy models + Alembic migrations for database schema changes
-- OpenAI SDK for LLM & embeddings
+- PydanticAI with Google AI Studio Gemini for answer generation and query keyword extraction
+- OpenAI SDK for retrieval and corpus embeddings
 - Supabase `pgvector` for semantic search and Postgres full-text search for keyword retrieval. Hybrid search should run vector and full-text queries separately, then fuse ranked results in Python with Reciprocal Rank Fusion.
 - `structlog` for logging
 - `uv` for dependency + project management
@@ -73,7 +74,7 @@ backend/
 
 - **Prefer unit over integration.** Mock at the service boundary.
 - Fast suite (`pytest -m "not integration"`) must stay green and hit no network / no DB.
-- Integration tests go behind `@pytest.mark.integration` and may require live OpenAI / Supabase credentials.
+- Integration tests go behind `@pytest.mark.integration` and may require live Google AI Studio, OpenAI, and Supabase credentials.
 - Tests live next to what they test (`retrieval/retriever.py` → `tests/retrieval/test_retriever.py`).
 - Required test coverage: ingestion logic, retrieval, citation extraction, grounding enforcement.
 

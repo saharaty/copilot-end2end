@@ -21,8 +21,9 @@ class Settings(BaseSettings):
     supabase_service_role_key: str
     database_url: str
 
+    google_ai_studio_api_key: SecretStr
+    google_chat_model: str = "gemini-2.5-flash"
     openai_api_key: str
-    openai_chat_model: str = "gpt-5.5"
     openai_embedding_model: str = "text-embedding-3-small"
     openai_embedding_dimensions: PositiveInt = 1536
 

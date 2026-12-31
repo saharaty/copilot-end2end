@@ -43,5 +43,5 @@ dev = [
 [tool.pytest.ini_options]
 addopts = "-m 'not integration'"
 markers = [
-    "integration: requires live OpenAI and Supabase/Postgres services",
+    "    integration: requires live Google AI Studio, OpenAI embeddings, and Supabase/Postgres services",
 ]

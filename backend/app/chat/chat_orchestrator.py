@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 
 import structlog
 from openai import AsyncOpenAI, OpenAIError
+from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -87,7 +88,7 @@ async def generate_grounded_answer(
 ) -> ValidatedAnswer:
     client = AsyncOpenAI(api_key=settings.openai_api_key)
     deps = DocumentAgentDeps(
-        openai_client=client,
+        embedding_client=client,
         session_factory=SessionLocal,
     )
     try:
@@ -95,7 +96,7 @@ async def generate_grounded_answer(
             on_status("searching_filings")
         try:
             initial_results = await search_filings_for_query(deps, question)
-        except (OpenAIError, SQLAlchemyError, ValueError) as exc:
+        except (AgentRunError, OpenAIError, SQLAlchemyError, ValueError) as exc:
             raise RetrievalFailure from exc
         if not initial_results:
             if on_status:
