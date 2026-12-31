@@ -28,6 +28,9 @@ dependencies = [
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"app/assistant/instruction.md" = "app/assistant/instruction.md"
+
 [tool.uv]
 add-bounds = "exact"
 exclude-newer = "7 days"
@@ -40,5 +43,5 @@ dev = [
 [tool.pytest.ini_options]
 addopts = "-m 'not integration'"
 markers = [
-    "integration: requires a live Supabase/Postgres corpus",
+    "integration: requires live OpenAI and Supabase/Postgres services",
 ]

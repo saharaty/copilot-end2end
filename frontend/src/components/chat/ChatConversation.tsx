@@ -4,8 +4,14 @@ import { ArrowUp, LoaderCircle, Sparkles } from 'lucide-react'
 import { useChat } from '@ai-sdk/react'
 
 import { Button } from '@/components/ui/button'
-import { chatApi, getChatAccessToken } from '@/lib/chat'
+import {
+  chatApi,
+  getChatAccessToken,
+  type CitationData,
+} from '@/lib/chat'
 import { env } from '@/lib/env'
+
+type ChatUIMessage = UIMessage<unknown, { citation: CitationData }>
 
 interface ChatConversationProps {
   threadId: string
@@ -35,11 +41,12 @@ export function ChatConversation({
     [threadId],
   )
 
-  const { messages, sendMessage, setMessages, status, error } = useChat({
-    id: threadId,
-    transport,
-    onFinish: onTurnFinish,
-  })
+  const { messages, sendMessage, setMessages, status, error } =
+    useChat<ChatUIMessage>({
+      id: threadId,
+      transport,
+      onFinish: onTurnFinish,
+    })
 
   useEffect(() => {
     let active = true
@@ -50,10 +57,30 @@ export function ChatConversation({
         if (!active) {
           return
         }
-        const history: UIMessage[] = storedMessages.map((message) => ({
+        const history: ChatUIMessage[] = storedMessages.map((message) => ({
           id: message.id,
           role: message.role,
-          parts: [{ type: 'text', text: message.content }],
+          parts: [
+            { type: 'text', text: message.content },
+            ...message.citations.map((citation) => ({
+              type: 'data-citation' as const,
+              id: citation.chunk_id,
+              data: {
+                citationIndex: citation.citation_index,
+                chunkId: citation.chunk_id,
+                ticker: citation.ticker,
+                companyName: citation.company_name,
+                filingType: citation.filing_type,
+                filingDate: citation.filing_date,
+                fiscalYear: citation.fiscal_year,
+                accessionNumber: citation.accession_number,
+                pageNumber: citation.page_number,
+                sectionTitle: citation.section_title,
+                sourceUrl: citation.source_url,
+                excerpt: citation.excerpt,
+              },
+            })),
+          ],
         }))
         setMessages(history)
       })
@@ -156,10 +183,57 @@ export function ChatConversation({
                         : 'py-1 text-foreground'
                     }`}
                   >
-                    {message.parts.map((part, index) =>
-                      part.type === 'text' ? (
-                        <span key={`${message.id}-${index}`}>{part.text}</span>
-                      ) : null,
+                    {message.parts.map((part, index) => {
+                      if (part.type === 'text') {
+                        return (
+                          <span key={`${message.id}-${index}`}>{part.text}</span>
+                        )
+                      }
+                      return null
+                    })}
+                    {message.role === 'assistant' &&
+                      message.parts.some(
+                        (part) => part.type === 'data-citation',
+                      ) && (
+                      <ol className="mt-4 space-y-3 border-t pt-3">
+                        {message.parts.flatMap((part) =>
+                          part.type === 'data-citation' ? (
+                            <li
+                              className="rounded-lg border bg-card/60 p-3 text-xs leading-5"
+                              key={part.data.chunkId}
+                            >
+                              <a
+                                className="font-medium text-primary underline-offset-4 hover:underline"
+                                href={part.data.sourceUrl}
+                                rel="noreferrer"
+                                target="_blank"
+                              >
+                                [{part.data.citationIndex}] {part.data.ticker} ·{' '}
+                                {part.data.filingType}
+                                {part.data.fiscalYear
+                                  ? ` FY${part.data.fiscalYear}`
+                                  : ''}
+                                {part.data.pageNumber
+                                  ? ` · p. ${part.data.pageNumber}`
+                                  : ' · page unavailable'}
+                              </a>
+                              {part.data.sectionTitle && (
+                                <p className="text-muted-foreground">
+                                  {part.data.sectionTitle}
+                                </p>
+                              )}
+                              <details className="mt-2">
+                                <summary className="cursor-pointer text-muted-foreground">
+                                  View source passage
+                                </summary>
+                                <p className="mt-2 whitespace-pre-wrap">
+                                  {part.data.excerpt}
+                                </p>
+                              </details>
+                            </li>
+                          ) : [],
+                        )}
+                      </ol>
                     )}
                   </div>
                 </article>

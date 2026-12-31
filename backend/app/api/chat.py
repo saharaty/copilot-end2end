@@ -1,31 +1,27 @@
-"""Chat thread endpoints and AI SDK-compatible stub streaming."""
+"""Chat thread endpoints and grounded assistant streaming."""
+
+from __future__ import annotations
 
 import asyncio
-import json
-from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, NoReturn
-from uuid import UUID, uuid4
+from uuid import UUID
 
-import structlog
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth.dependencies import CurrentUser, get_current_user
+from app.chat.streaming import stream_grounded_turn
 from app.database.chats import (
     ThreadForbiddenError,
     ThreadNotFoundError,
-    assert_thread_access,
     create_thread,
     get_thread_messages,
     list_threads,
-    persist_turn,
 )
-from app.database.models import ChatMessage, ChatThread
+from app.database.models import ChatThread
 
-logger = structlog.get_logger(__name__)
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 
@@ -42,14 +38,28 @@ class ThreadResponse(BaseModel):
     updated_at: datetime
 
 
-class MessageResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class CitationResponse(BaseModel):
+    citation_index: int
+    chunk_id: UUID
+    excerpt: str
+    ticker: str
+    company_name: str
+    filing_type: str
+    filing_date: date
+    fiscal_year: int | None
+    accession_number: str
+    page_number: int | None
+    section_title: str | None
+    source_url: str
 
+
+class MessageResponse(BaseModel):
     id: UUID
     position: int
     role: Literal["user", "assistant"]
     content: str
     created_at: datetime
+    citations: list[CitationResponse]
 
 
 class UIMessagePart(BaseModel):
@@ -105,70 +115,6 @@ def _latest_user_text(messages: list[UIMessage]) -> str:
     return content
 
 
-def _sse_part(part: dict[str, str]) -> str:
-    return f"data: {json.dumps(part, separators=(',', ':'))}\n\n"
-
-
-async def _stub_stream(
-    request: ChatStreamRequest,
-    user: CurrentUser,
-    user_content: str,
-) -> AsyncIterator[str]:
-    assistant_content = "This is a stubbed assistant reply."
-    message_id = str(uuid4())
-    text_id = str(uuid4())
-
-    yield _sse_part({"type": "start", "messageId": message_id})
-    yield _sse_part({"type": "start-step"})
-    yield _sse_part({"type": "text-start", "id": text_id})
-
-    for offset in range(0, len(assistant_content), 8):
-        yield _sse_part(
-            {
-                "type": "text-delta",
-                "id": text_id,
-                "delta": assistant_content[offset : offset + 8],
-            }
-        )
-        await asyncio.sleep(0)
-
-    yield _sse_part({"type": "text-end", "id": text_id})
-
-    try:
-        await asyncio.to_thread(
-            persist_turn,
-            request.thread_id,
-            user.id,
-            user_content,
-            assistant_content,
-        )
-    except (ThreadForbiddenError, ThreadNotFoundError):
-        logger.warning(
-            "Chat thread access changed while streaming",
-            thread_id=str(request.thread_id),
-        )
-        yield _sse_part(
-            {"type": "error", "errorText": "The chat thread is no longer available."}
-        )
-        yield _sse_part({"type": "finish-step"})
-        yield _sse_part({"type": "finish", "finishReason": "error"})
-        yield "data: [DONE]\n\n"
-        return
-    except SQLAlchemyError:
-        logger.exception("Could not persist chat turn", thread_id=str(request.thread_id))
-        yield _sse_part(
-            {"type": "error", "errorText": "Could not save the chat response."}
-        )
-        yield _sse_part({"type": "finish-step"})
-        yield _sse_part({"type": "finish", "finishReason": "error"})
-        yield "data: [DONE]\n\n"
-        return
-
-    yield _sse_part({"type": "finish-step"})
-    yield _sse_part({"type": "finish", "finishReason": "stop"})
-    yield "data: [DONE]\n\n"
-
-
 @router.get("/threads", response_model=list[ThreadResponse])
 async def get_threads(
     user: CurrentUser = Depends(get_current_user),
@@ -195,11 +141,38 @@ async def post_thread(
 async def get_messages(
     thread_id: UUID,
     user: CurrentUser = Depends(get_current_user),
-) -> list[ChatMessage]:
+) -> list[MessageResponse]:
     try:
-        return await asyncio.to_thread(get_thread_messages, thread_id, user.id)
+        messages = await asyncio.to_thread(get_thread_messages, thread_id, user.id)
     except (ThreadForbiddenError, ThreadNotFoundError) as exc:
         _raise_thread_access_error(exc)
+    return [
+        MessageResponse(
+            id=message.id,
+            position=message.position,
+            role=message.role,
+            content=message.content,
+            created_at=message.created_at,
+            citations=[
+                CitationResponse(
+                    citation_index=citation.citation_index,
+                    chunk_id=citation.chunk_id,
+                    excerpt=citation.excerpt,
+                    ticker=citation.chunk.document.ticker,
+                    company_name=citation.chunk.document.company_name,
+                    filing_type=citation.chunk.document.filing_type,
+                    filing_date=citation.chunk.document.filing_date,
+                    fiscal_year=citation.chunk.document.fiscal_year,
+                    accession_number=citation.chunk.document.accession_number,
+                    page_number=citation.chunk.page_number,
+                    section_title=citation.chunk.section_title,
+                    source_url=citation.chunk.document.source_url,
+                )
+                for citation in message.citations
+            ],
+        )
+        for message in messages
+    ]
 
 
 @router.post("/stream")
@@ -209,12 +182,21 @@ async def post_chat_stream(
 ) -> StreamingResponse:
     user_content = _latest_user_text(request.messages)
     try:
-        await asyncio.to_thread(assert_thread_access, request.thread_id, user.id)
+        conversation = await asyncio.to_thread(
+            get_thread_messages,
+            request.thread_id,
+            user.id,
+        )
     except (ThreadForbiddenError, ThreadNotFoundError) as exc:
         _raise_thread_access_error(exc)
 
     return StreamingResponse(
-        _stub_stream(request, user, user_content),
+        stream_grounded_turn(
+            request.thread_id,
+            user.id,
+            user_content,
+            conversation,
+        ),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

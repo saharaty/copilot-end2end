@@ -1,14 +1,29 @@
 """Persistence operations for chat threads and messages."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from app.database.models import ChatMessage, ChatThread, User
+from app.database.models import (
+    ChatMessage,
+    ChatThread,
+    DocumentChunk,
+    MessageCitation,
+    User,
+)
 from app.database.session import SessionLocal
+
+
+@dataclass(frozen=True, slots=True)
+class CitationToPersist:
+    citation_index: int
+    chunk_id: UUID
+    excerpt: str
 
 
 class ThreadNotFoundError(Exception):
@@ -67,6 +82,11 @@ def get_thread_messages(thread_id: UUID, user_id: UUID) -> list[ChatMessage]:
         return list(
             session.scalars(
                 select(ChatMessage)
+                .options(
+                    selectinload(ChatMessage.citations)
+                    .joinedload(MessageCitation.chunk)
+                    .joinedload(DocumentChunk.document)
+                )
                 .where(ChatMessage.thread_id == thread_id)
                 .order_by(ChatMessage.position)
             ).all()
@@ -78,7 +98,9 @@ def persist_turn(
     user_id: UUID,
     user_content: str,
     assistant_content: str,
-) -> None:
+    citations: Sequence[CitationToPersist],
+    assistant_message_id: UUID,
+) -> UUID:
     with SessionLocal.begin() as session:
         thread = session.scalar(
             select(ChatThread)
@@ -97,6 +119,13 @@ def persist_turn(
         )
         first_position = 0 if last_position is None else last_position + 1
         thread.updated_at = datetime.now(UTC)
+        assistant_message = ChatMessage(
+            id=assistant_message_id,
+            thread_id=thread_id,
+            position=first_position + 1,
+            role="assistant",
+            content=assistant_content,
+        )
         session.add_all(
             [
                 ChatMessage(
@@ -105,11 +134,19 @@ def persist_turn(
                     role="user",
                     content=user_content,
                 ),
-                ChatMessage(
-                    thread_id=thread_id,
-                    position=first_position + 1,
-                    role="assistant",
-                    content=assistant_content,
-                ),
+                assistant_message,
             ]
         )
+        session.flush()
+        session.add_all(
+            [
+                MessageCitation(
+                    message_id=assistant_message.id,
+                    chunk_id=citation.chunk_id,
+                    citation_index=citation.citation_index,
+                    excerpt=citation.excerpt,
+                )
+                for citation in citations
+            ]
+        )
+        return assistant_message.id
