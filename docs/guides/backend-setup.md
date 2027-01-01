@@ -46,8 +46,7 @@ uv run alembic upgrade head
 ## Model credentials
 
 Set `GOOGLE_AI_STUDIO_API_KEY` for Gemini generation and embeddings.
-`GOOGLE_CHAT_MODEL` defaults to `gemini-2.5-flash`; set it to
-`gemini-2.5-flash-lite` to use Flash-Lite. Copy the remaining required service
+`GOOGLE_CHAT_MODEL` defaults to `gemini-3.5-flash-lite`. Copy the remaining required service
 settings from `backend/.env.example` into `backend/.env`.
 
 If you are switching an existing database from another embedding provider, rebuild

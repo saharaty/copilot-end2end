@@ -103,6 +103,16 @@ def test_validator_refuses_empty_or_unlinked_answers():
     )
     assert refusal.citations == ()
 
+    source = passage()
+    retrieved_refusal = validate_grounded_answer(
+        GroundedAnswer(claims=[], refusal_reason="insufficient_evidence"),
+        {source.chunk_id: source},
+    )
+    assert retrieved_refusal.content == (
+        "Not enough evidence in the available filings to answer that question."
+    )
+    assert retrieved_refusal.citations == ()
+
     with pytest.raises(GroundingViolation, match="must not include"):
         validate_grounded_answer(
             GroundedAnswer(

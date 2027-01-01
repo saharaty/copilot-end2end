@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     database_url: str
 
     google_ai_studio_api_key: SecretStr
-    google_chat_model: str = "gemini-2.5-flash"
+    google_chat_model: str = "gemini-3.5-flash-lite"
     google_embedding_model: str = "gemini-embedding-2"
     google_embedding_dimensions: PositiveInt = 1536
 

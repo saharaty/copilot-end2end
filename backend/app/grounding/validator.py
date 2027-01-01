@@ -35,7 +35,10 @@ def validate_grounded_answer(
         if answer.claims:
             raise GroundingViolation("A refusal must not include factual claims")
         return ValidatedAnswer(
-            content=_refusal_text(answer.refusal_reason),
+            content=_refusal_text(
+                answer.refusal_reason,
+                has_retrieved_passages=bool(retrieved_passages),
+            ),
             citations=(),
             refusal_reason=answer.refusal_reason,
         )
@@ -84,12 +87,14 @@ def validate_grounded_answer(
     )
 
 
-def _refusal_text(reason: str) -> str:
+def _refusal_text(reason: str, *, has_retrieved_passages: bool = False) -> str:
     if reason == "out_of_scope":
         return (
             "I can summarize filing evidence, but I can't provide stock picks "
             "or trading recommendations."
         )
+    if has_retrieved_passages:
+        return "Not enough evidence in the available filings to answer that question."
     return (
         "Not enough evidence in the available filings to answer that question "
         "(no matching filing passages found)."
