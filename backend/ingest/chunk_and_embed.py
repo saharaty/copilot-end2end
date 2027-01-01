@@ -29,7 +29,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = BACKEND_DIR.parent / "data"
 SOURCE_DIR = DATA_DIR / "downloads"
 SOURCE_MANIFEST = SOURCE_DIR / "manifest.json"
-PIPELINE_VERSION = "docling-hybrid-gemini-embedding-2-v2"
+PIPELINE_VERSION = "docling-hybrid-gemini-embedding-2-v3"
 
 COMPANY_NAMES = {
     "AAPL": "Apple Inc.",
@@ -294,7 +294,7 @@ def ingest(args: argparse.Namespace) -> None:
                 source_path_for(record),
                 source_url,
             )
-            markdown = document.export_to_markdown()
+            markdown = document.export_to_markdown(compact_tables=True)
             chunks = chunk_document(
                 document,
                 filing_metadata_for(record),

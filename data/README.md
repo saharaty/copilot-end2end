@@ -24,3 +24,9 @@ for these SEC inline-XBRL `.htm` filings. It uses Docling's structured table
 cells to avoid repeating merged cells and drops repeated table-of-contents page
 headers. Referenced public taxonomies are loaded using SEC source URLs from the
 download manifest.
+
+Markdown ingestion keeps contiguous table blocks intact instead of splitting
+them at character boundaries. The database ingestion path uses Docling's
+table-aware `HybridChunker`, compact table export, and document provenance,
+which preserves table structure and page/section citations. Re-run ingestion
+with `--force` after changing table extraction or the pipeline version.
