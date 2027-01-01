@@ -36,6 +36,7 @@ def test_client_brief_genai_margin_question_refuses_unsupported_inference() -> N
 
     assert answer.refusal_reason == "insufficient_evidence"
     assert answer.content == (
-        "Not enough evidence in the available filings to answer that question."
+        "Not enough evidence in the available filings to answer that question "
+        "(no matching filing passages found)."
     )
     assert answer.citations == ()
