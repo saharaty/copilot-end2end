@@ -87,7 +87,12 @@ async def stream_grounded_turn(
             )
         answer = generation.result()
     except RetrievalFailure:
-        logger.exception("Filing retrieval failed", thread_id=str(thread_id))
+        logger.exception(
+            "Filing retrieval failed",
+            thread_id=str(thread_id),
+            user_id=str(user_id),
+            turn_id=str(assistant_message_id),
+        )
         yield _sse_part(
             {
                 "type": "error",
@@ -99,7 +104,12 @@ async def stream_grounded_turn(
         yield "data: [DONE]\n\n"
         return
     except GroundingFailure:
-        logger.exception("Grounding verification failed", thread_id=str(thread_id))
+        logger.exception(
+            "Grounding verification failed",
+            thread_id=str(thread_id),
+            user_id=str(user_id),
+            turn_id=str(assistant_message_id),
+        )
         yield _sse_part(
             {
                 "type": "error",
@@ -111,7 +121,12 @@ async def stream_grounded_turn(
         yield "data: [DONE]\n\n"
         return
     except (APIError, AgentRunError, SQLAlchemyError, ValueError):
-        logger.exception("Could not generate grounded answer", thread_id=str(thread_id))
+        logger.exception(
+            "Could not generate grounded answer",
+            thread_id=str(thread_id),
+            user_id=str(user_id),
+            turn_id=str(assistant_message_id),
+        )
         yield _sse_part(
             {"type": "error", "errorText": "Could not generate an answer from filings."}
         )
@@ -165,6 +180,8 @@ async def stream_grounded_turn(
         logger.exception(
             "Persisted assistant message ID did not match stream ID",
             thread_id=str(thread_id),
+            user_id=str(user_id),
+            turn_id=str(assistant_message_id),
         )
         yield _sse_part(
             {"type": "error", "errorText": "Could not save the chat response."}
@@ -177,6 +194,8 @@ async def stream_grounded_turn(
         logger.warning(
             "Chat thread access changed while streaming",
             thread_id=str(thread_id),
+            user_id=str(user_id),
+            turn_id=str(assistant_message_id),
         )
         yield _sse_part(
             {"type": "error", "errorText": "The chat thread is no longer available."}
@@ -186,7 +205,12 @@ async def stream_grounded_turn(
         yield "data: [DONE]\n\n"
         return
     except SQLAlchemyError:
-        logger.exception("Could not persist chat turn", thread_id=str(thread_id))
+        logger.exception(
+            "Could not persist chat turn",
+            thread_id=str(thread_id),
+            user_id=str(user_id),
+            turn_id=str(assistant_message_id),
+        )
         yield _sse_part(
             {"type": "error", "errorText": "Could not save the chat response."}
         )

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, useNavigate, useParams } from 'react-router-dom'
-import { LogOut, MessageSquare, Plus, Sparkles } from 'lucide-react'
+import { LogOut, MessageSquare, Plus } from 'lucide-react'
 
 import { useAuth } from '@/auth/AuthContext'
 import { Button } from '@/components/ui/button'
@@ -94,8 +94,13 @@ export function ChatPage() {
     <main className="flex min-h-screen flex-col bg-background text-foreground md:h-screen md:flex-row md:overflow-hidden">
       <aside className="flex w-full shrink-0 flex-col border-b bg-muted/30 md:h-full md:w-72 md:border-b-0 md:border-r">
         <div className="flex items-center gap-3 border-b px-5 py-5">
-          <div className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <Sparkles aria-hidden="true" className="size-4" />
+          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-black p-1.5">
+            <img
+              alt=""
+              aria-hidden="true"
+              className="size-full rounded-lg object-contain"
+              src="/construction-and-tools.png"
+            />
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">Document Copilot</p>
@@ -193,8 +198,13 @@ export function ChatPage() {
         ) : (
           <div className="grid flex-1 place-items-center p-8">
             <div className="max-w-lg text-center">
-              <div className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl bg-accent text-primary">
-                <Sparkles aria-hidden="true" className="size-6" />
+              <div className="mx-auto mb-5 grid size-16 place-items-center rounded-2xl bg-black p-2">
+                <img
+                  alt=""
+                  aria-hidden="true"
+                  className="size-full rounded-xl object-contain"
+                  src="/construction-and-tools.png"
+                />
               </div>
               <h1 className="text-3xl font-semibold tracking-tight">
                 What can I help you find?

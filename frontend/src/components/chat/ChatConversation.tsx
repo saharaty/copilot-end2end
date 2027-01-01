@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { DefaultChatTransport, type UIMessage } from 'ai'
-import { ArrowUp, ExternalLink, LoaderCircle, Sparkles } from 'lucide-react'
+import { ArrowUp, ExternalLink, LoaderCircle } from 'lucide-react'
 import { useChat } from '@ai-sdk/react'
 
 import { Button } from '@/components/ui/button'
@@ -244,9 +244,19 @@ export function ChatConversation({
   return (
     <>
       <header className="flex h-16 shrink-0 items-center border-b px-5 md:px-8">
-        <div className="min-w-0">
-          <h1 className="truncate text-base font-semibold">{title}</h1>
-          <p className="text-xs text-muted-foreground">Document Copilot</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-black p-1">
+            <img
+              alt=""
+              aria-hidden="true"
+              className="size-full rounded-lg object-contain"
+              src="/construction-and-tools.png"
+            />
+          </div>
+          <div className="min-w-0 text-left">
+            <h1 className="truncate text-base font-semibold">{title}</h1>
+            <p className="text-xs text-muted-foreground">Document Copilot</p>
+          </div>
         </div>
       </header>
 
@@ -268,8 +278,13 @@ export function ChatConversation({
             ) : messages.length === 0 ? (
               <div className="grid min-h-64 place-items-center py-16 text-center">
                 <div>
-                  <div className="mx-auto mb-4 grid size-12 place-items-center rounded-2xl bg-accent text-primary">
-                    <Sparkles aria-hidden="true" className="size-5" />
+                  <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-black p-1.5">
+                    <img
+                      alt=""
+                      aria-hidden="true"
+                      className="size-full rounded-xl object-contain"
+                      src="/construction-and-tools.png"
+                    />
                   </div>
                   <h2 className="text-xl font-semibold">
                     Ask about your documents
@@ -298,8 +313,13 @@ export function ChatConversation({
                       key={message.id}
                     >
                       {message.role === 'assistant' && (
-                        <div className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-primary">
-                          <Sparkles aria-hidden="true" className="size-4" />
+                        <div className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl bg-black p-1">
+                          <img
+                            alt=""
+                            aria-hidden="true"
+                            className="size-full rounded-lg object-contain"
+                            src="/construction-and-tools.png"
+                          />
                         </div>
                       )}
                       <div
@@ -401,8 +421,13 @@ export function ChatConversation({
                 })}
                 {showThinking && (
                   <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                    <div className="grid size-8 place-items-center rounded-full bg-accent text-primary">
-                      <Sparkles aria-hidden="true" className="size-4" />
+                    <div className="grid size-9 place-items-center rounded-xl bg-black p-1">
+                      <img
+                        alt=""
+                        aria-hidden="true"
+                        className="size-full rounded-lg object-contain"
+                        src="/construction-and-tools.png"
+                      />
                     </div>
                     <span className="flex items-center gap-2" role="status">
                       <LoaderCircle
